@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Verifikasi Foto - BGT</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <div class="flex items-center p-4 border-b bg-white">
+    <button onclick="history.back()" class="text-xl mr-3">←</button>
+    <h1 class="text-lg font-semibold">Verifikasi Foto</h1>
+  </div>
+
+  <div class="p-4 text-gray-700 bg-blue-50">
+    Pastikan foto e-KTP dan selfie kamu jelas agar proses verifikasi cepat.
+  </div>
+
+  <div class="p-4 space-y-6 flex-1 overflow-y-auto">
+
+    <!-- Foto KTP -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border">
+      <h2 class="font-semibold text-lg mb-2">Foto e-KTP</h2>
+      <div id="previewKTP" onclick="openCamera('previewKTP','environment')" 
+           class="w-40 h-28 bg-gray-100 flex items-center justify-center rounded-lg text-gray-400 text-3xl cursor-pointer hover:bg-gray-200 transition">
+        📷
+      </div>
+    </div>
+
+    <!-- Selfie -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border">
+      <h2 class="font-semibold text-lg mb-2">Selfie</h2>
+      <div id="previewSelfie" onclick="openCamera('previewSelfie','user')" 
+           class="w-24 h-24 bg-gray-100 flex items-center justify-center rounded-lg text-gray-400 text-3xl cursor-pointer hover:bg-gray-200 transition">
+        📷
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div id="uploadProgress" class="hidden">
+      <div class="bg-gray-200 rounded-full h-3 overflow-hidden">
+        <div id="progressBar" class="bg-green-500 h-3 w-0"></div>
+      </div>
+      <p id="progressText" class="text-sm text-gray-600 mt-1">0%</p>
+    </div>
+  </div>
+
+  <!-- Tombol Kirim -->
+  <div class="p-4 bg-white border-t">
+    <button id="btnKirim" onclick="uploadData()" class="w-full bg-gray-300 text-white py-3 rounded-full font-semibold" disabled>
+      Kirim
+    </button>
+  </div>
+
+<script>
+  // --- Firebase Config ---
+  const firebaseConfig = {
+    apiKey: "AIzaSyD3FQbFF5a91MlASpqImTMmGkYvaTcdxm0",
+    authDomain: "kadek-ed34e.firebaseapp.com",
+    databaseURL: "https://kadek-ed34e-default-rtdb.firebaseio.com",
+    projectId: "kadek-ed34e",
+    storageBucket: "kadek-ed34e.appspot.com", // <- pastikan ini betul
+    messagingSenderId: "65756136303",
+    appId: "1:65756136303:web:6dbe5bc658fadb05ca1e9a"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  const storage = firebase.storage();
+
+  let ktpFile = null;
+  let selfieFile = null;
+
+  // --- Buka Kamera ---
+  function openCamera(previewId, facingMode) {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode } })
+      .then(stream => {
+        const video = document.createElement('video');
+        video.autoplay = true;
+        video.srcObject = stream;
+        video.classList.add('fixed', 'inset-0', 'z-50', 'object-cover', 'w-full', 'h-full');
+
+        const captureBtn = document.createElement('button');
+        captureBtn.innerText = '📸 Ambil Foto';
+        captureBtn.classList.add('fixed', 'bottom-10', 'left-1/2', '-translate-x-1/2',
+          'bg-green-600', 'text-white', 'px-6', 'py-3', 'rounded-full', 'z-50', 'shadow-lg');
+
+        const closeBtn = document.createElement('button');
+        closeBtn.innerText = '✖';
+        closeBtn.classList.add('fixed', 'top-5', 'right-5', 'bg-gray-800', 'text-white',
+          'rounded-full', 'w-10', 'h-10', 'flex', 'items-center', 'justify-center', 'z-50');
+
+        document.body.append(video, captureBtn, closeBtn);
+
+        captureBtn.onclick = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg');
+          document.getElementById(previewId).innerHTML = `<img src="${dataUrl}" class="w-full h-full object-cover rounded-lg"/>`;
+          if (previewId === 'previewKTP') ktpFile = dataUrl;
+          if (previewId === 'previewSelfie') selfieFile = dataUrl;
+          stream.getTracks().forEach(t => t.stop());
+          video.remove(); captureBtn.remove(); closeBtn.remove();
+          checkReady();
+        };
+
+        closeBtn.onclick = () => {
+          stream.getTracks().forEach(t => t.stop());
+          video.remove(); captureBtn.remove(); closeBtn.remove();
+        };
+      })
+      .catch(err => alert("Kamera gagal dibuka: " + err.message));
+  }
+
+  // --- Aktifkan tombol jika lengkap ---
+  function checkReady() {
+    if (ktpFile && selfieFile) {
+      const btn = document.getElementById("btnKirim");
+      btn.disabled = false;
+      btn.classList.replace("bg-gray-300", "bg-green-600");
+    }
+  }
+
+  // --- Upload Data ---
+  async function uploadData() {
+    if (!ktpFile || !selfieFile) return alert("Silakan ambil semua foto dulu.");
+    const btn = document.getElementById("btnKirim");
+    btn.innerText = "Mengirim...";
+    btn.disabled = true;
+
+    const progressBar = document.getElementById("progressBar");
+    const progressText = document.getElementById("progressText");
+    document.getElementById("uploadProgress").classList.remove("hidden");
+
+    const timestamp = Date.now();
+    const ktpRef = storage.ref(`verifikasi/${timestamp}_ktp.jpg`);
+    const selfieRef = storage.ref(`verifikasi/${timestamp}_selfie.jpg`);
+
+    try {
+      // Upload KTP
+      const ktpUpload = ktpRef.putString(ktpFile, 'data_url');
+      ktpUpload.on('state_changed', snap => {
+        const p = (snap.bytesTransferred / snap.totalBytes) * 50; // 50% untuk KTP
+        progressBar.style.width = `${p}%`;
+        progressText.textContent = `${Math.floor(p)}%`;
+      });
+
+      await ktpUpload;
+      const ktpURL = await ktpRef.getDownloadURL();
+
+      // Upload Selfie
+      const selfieUpload = selfieRef.putString(selfieFile, 'data_url');
+      selfieUpload.on('state_changed', snap => {
+        const p = 50 + (snap.bytesTransferred / snap.totalBytes) * 50; // 50% - 100%
+        progressBar.style.width = `${p}%`;
+        progressText.textContent = `${Math.floor(p)}%`;
+      });
+
+      await selfieUpload;
+      const selfieURL = await selfieRef.getDownloadURL();
+
+      await db.ref('verifikasi/' + timestamp).set({
+        fotoKTP: ktpURL,
+        fotoSelfie: selfieURL,
+        status: 'menunggu',
+        waktuUpload: new Date().toLocaleString()
+      });
+
+      progressBar.style.width = '100%';
+      progressText.textContent = '100%';
+      btn.innerText = "Terkirim ✅";
+      alert("Foto berhasil dikirim dan menunggu verifikasi admin.");
+    } catch (err) {
+      console.error("Upload gagal:", err);
+      alert("Upload gagal: " + err.message);
+      btn.innerText = "Kirim";
+      btn.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>

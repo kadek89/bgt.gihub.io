@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BGT Driver — Minta OTP</title>
+
+<!-- Tailwind -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+  <div class="bg-white shadow-xl rounded-xl p-6 w-full max-w-sm">
+    <h1 class="text-2xl font-bold text-center text-blue-600 mb-6">BGT DRIVER</h1>
+
+    <div class="mb-4">
+      <label class="block text-gray-700 mb-2 font-medium">Nomor Telepon</label>
+      <div class="flex items-center border border-gray-300 rounded-lg p-2">
+        <span class="text-gray-600 mr-2 select-none">+62</span>
+        <input type="tel" id="telepon" maxlength="12" placeholder="81234567890" class="flex-1 outline-none">
+      </div>
+      <p class="text-xs text-gray-400 mt-1">Masukkan tanpa angka 0 di depan. Contoh: 81234567890</p>
+    </div>
+
+    <div class="flex justify-center">
+      <button id="mintaOtpBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold transition-all duration-200">
+        Minta OTP
+      </button>
+    </div>
+
+    <p id="status" class="text-center text-sm text-gray-500 mt-4"></p>
+  </div>
+
+<script>
+  // === Konfigurasi Firebase ===
+  const firebaseConfig = {
+    apiKey: "AIzaSyD3FQbFF5a91MlASpqImTMmGkYvaTcdxm0",
+    authDomain: "kadek-ed34e.firebaseapp.com",
+    databaseURL: "https://kadek-ed34e-default-rtdb.firebaseio.com",
+    projectId: "kadek-ed34e",
+    storageBucket: "kadek-ed34e.firebasestorage.app",
+    messagingSenderId: "65756136303",
+    appId: "1:65756136303:web:6dbe5bc658fadb05ca1e9a"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  // === Valid prefix nomor Indonesia ===
+  const validPrefixes = [
+    "811","812","813","814","815","816","817","818","819",
+    "821","822","823",
+    "851","852","853","855","856","857","858","859",
+    "877","878","879",
+    "881","882","883","884","885","886","887","888","889"
+  ];
+
+  document.getElementById("mintaOtpBtn").addEventListener("click", async () => {
+    const inputNomor = document.getElementById("telepon").value.trim();
+    const status = document.getElementById("status");
+    status.className = "text-center text-sm mt-4";
+
+    // Cek kosong
+    if (!inputNomor) {
+      status.innerText = "Nomor telepon harus diisi!";
+      status.classList.add("text-red-500");
+      return;
+    }
+
+    // Cek hanya angka
+    if (!/^\d+$/.test(inputNomor)) {
+      status.innerText = "Nomor hanya boleh berisi angka!";
+      status.classList.add("text-red-500");
+      return;
+    }
+
+    // Cek panjang (11 atau 12 digit)
+    if (inputNomor.length < 11 || inputNomor.length > 12) {
+      status.innerText = "Nomor harus terdiri dari 11 atau 12 digit!";
+      status.classList.add("text-red-500");
+      return;
+    }
+
+    // Cek prefix valid
+    const prefix = inputNomor.substring(0, 3);
+    if (!validPrefixes.includes(prefix)) {
+      status.innerText = "Nomor tidak dikenali sebagai nomor Indonesia!";
+      status.classList.add("text-red-500");
+      return;
+    }
+
+    const nomorLengkap = "+62" + inputNomor;
+
+    // === Cek apakah sudah terdaftar ===
+    const snapshot = await db.ref("pendaftaran").orderByChild("telepon").equalTo(nomorLengkap).once("value");
+
+    if (snapshot.exists()) {
+      status.innerText = "Nomor ini sudah terdaftar dan tidak bisa digunakan lagi!";
+      status.classList.add("text-red-500");
+      return;
+    }
+
+    // === Simpan ke Firebase ===
+    const dataBaru = {
+      nama: "-",
+      email: "-",
+      telepon: nomorLengkap,
+      otp: "-",
+      dk: "-",
+      wilayah: "-",
+      password: "-",
+      mobil: "-",
+      ktp: "-",
+      sim: "-",
+      stnk: "-",
+      status: "belum_otp"
+    };
+
+    db.ref("pendaftaran").push(dataBaru)
+      .then(() => {
+        status.innerText = "Permintaan OTP dikirim. Mengalihkan ke halaman verifikasi...";
+        status.classList.add("text-green-500");
+
+        setTimeout(() => {
+          window.location.href = `verifikasi_otp_3.html?telepon=${encodeURIComponent(nomorLengkap)}`;
+        }, 1500);
+      })
+      .catch(err => {
+        status.innerText = "Gagal mengirim data: " + err.message;
+        status.classList.add("text-red-500");
+      });
+  });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pilih Wilayah Operasional</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+  <div class="bg-white shadow-lg rounded-xl p-6 w-full max-w-sm">
+    <h1 class="text-2xl font-bold text-center text-green-600 mb-6">Pilih Wilayah Operasional</h1>
+
+    <p class="text-gray-600 text-center mb-4">Pilih kota tempat Anda akan beroperasi:</p>
+
+    <select id="wilayahSelect" class="w-full border border-gray-300 rounded-lg p-2 mb-4 focus:outline-none focus:ring-2 focus:ring-green-500">
+      <option value="">-- Pilih Wilayah --</option>
+      <option>AMBON</option>
+      <option>BANDUNG</option>
+      <option>BOJONEGORO</option>
+      <option>CIREBON</option>
+      <option>DENPASAR</option>
+      <option>KEDIRI</option>
+      <option>MAKASSAR</option>
+      <option>MERAUKE</option>
+      <option>MEDAN</option>
+      <option>PANGKAL PINANG</option>
+      <option>SURABAYA</option>
+      <option>YOGYAKARTA</option>
+    </select>
+
+    <button id="simpanBtn" class="w-full py-3 bg-gray-300 text-gray-600 font-semibold rounded-lg transition-all duration-200">
+      Simpan Wilayah
+    </button>
+
+    <p id="status" class="text-center text-sm text-gray-500 mt-4">Silakan pilih wilayah Anda.</p>
+  </div>
+
+  <script>
+    // Konfigurasi Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyD3FQbFF5a91MlASpqImTMmGkYvaTcdxm0",
+      authDomain: "kadek-ed34e.firebaseapp.com",
+      databaseURL: "https://kadek-ed34e-default-rtdb.firebaseio.com",
+      projectId: "kadek-ed34e",
+      storageBucket: "kadek-ed34e.firebasestorage.app",
+      messagingSenderId: "65756136303",
+      appId: "1:65756136303:web:6dbe5bc658fadb05ca1e9a"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const simpanBtn = document.getElementById("simpanBtn");
+    const wilayahSelect = document.getElementById("wilayahSelect");
+    const statusText = document.getElementById("status");
+
+    // Ambil nomor telepon dari URL
+    const params = new URLSearchParams(window.location.search);
+    const telepon = params.get("telepon");
+
+    // Ubah tombol jadi aktif jika ada pilihan
+    wilayahSelect.addEventListener("change", () => {
+      if (wilayahSelect.value) {
+        simpanBtn.classList.remove("bg-gray-300", "text-gray-600");
+        simpanBtn.classList.add("bg-green-500", "text-white");
+      } else {
+        simpanBtn.classList.add("bg-gray-300", "text-gray-600");
+        simpanBtn.classList.remove("bg-green-500", "text-white");
+      }
+    });
+
+    // Saat tombol simpan ditekan
+    simpanBtn.onclick = async () => {
+      const wilayah = wilayahSelect.value;
+
+      if (!wilayah) {
+        statusText.innerText = "Silakan pilih wilayah terlebih dahulu!";
+        statusText.classList.add("text-red-500");
+        return;
+      }
+
+      if (!telepon) {
+        statusText.innerText = "Nomor telepon tidak ditemukan.";
+        statusText.classList.add("text-red-500");
+        return;
+      }
+
+      try {
+        const snap = await db.ref("pendaftaran").orderByChild("telepon").equalTo(telepon).once("value");
+
+        if (snap.exists()) {
+          snap.forEach(async child => {
+            const uid = child.key;
+            await db.ref("pendaftaran/" + uid).update({ wilayah });
+            await db.ref("admin/users/" + uid).update({ wilayah });
+
+            statusText.innerText = `Wilayah berhasil disimpan: ${wilayah}`;
+            statusText.classList.remove("text-red-500");
+            statusText.classList.add("text-green-500");
+
+            // ✅ Lanjut ke halaman pilih kendaraan
+            setTimeout(() => {
+              window.location.href = `pilih_kendaraan_5.html?telepon=${encodeURIComponent(telepon)}`;
+            }, 1500);
+          });
+        } else {
+          statusText.innerText = "Nomor tidak ditemukan di database.";
+          statusText.classList.add("text-red-500");
+        }
+      } catch (err) {
+        console.error(err);
+        statusText.innerText = "Terjadi kesalahan saat menyimpan wilayah.";
+        statusText.classList.add("text-red-500");
+      }
+    };
+  </script>
+
+</body>
+</html>

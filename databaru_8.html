@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pendaftaran Mitra B-Car</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+  <style>
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      appearance: textfield;
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 font-sans">
+
+  <!-- Header -->
+  <div class="bg-white shadow flex items-center p-4">
+    <button onclick="history.back()" class="mr-3 text-gray-600 text-2xl">←</button>
+    <h1 class="text-xl font-semibold">Pendaftaran Mitra B-Car</h1>
+  </div>
+
+  <!-- Info box -->
+  <div class="bg-gray-100 p-4 m-4 rounded-lg flex items-start">
+    <div class="text-blue-500 text-2xl mr-3">ℹ</div>
+    <p class="text-gray-700 text-sm">
+      Mohon lengkapi data Anda sebelum <b id="deadline"></b>. Jika tidak, data Anda akan dihapus dari sistem kami. Anda tetap bisa mendaftar ulang.
+    </p>
+  </div>
+
+  <!-- Jenis kendaraan -->
+  <div class="bg-white p-4 m-4 rounded-xl shadow flex items-center justify-between">
+    <div class="flex items-center space-x-3">
+      <img src="https://cdn-icons-png.flaticon.com/512/296/296216.png" alt="Mobil" class="w-10 h-10">
+      <div>
+        <p class="font-semibold text-lg">Mobil</p>
+        <p class="text-sm text-gray-500">Mendaftar sebagai</p>
+      </div>
+    </div>
+    <button class="border border-green-600 text-green-600 rounded-full px-3 py-1 text-sm">Ganti</button>
+  </div>
+
+  <!-- Form -->
+  <form id="registerForm" class="bg-white p-4 m-4 rounded-xl shadow space-y-4">
+    <div>
+      <label class="font-semibold text-sm text-gray-700">Nama Lengkap <span class="text-red-500">*</span></label>
+      <input type="text" id="nama" placeholder="Cth: Adit Suradit" required
+        class="w-full border-b-2 border-gray-300 focus:border-green-600 p-2 outline-none mt-1">
+      <p class="text-xs text-gray-500 mt-1">Harap isi dengan nama sesuai KTP.</p>
+    </div>
+
+    <div>
+      <label class="font-semibold text-sm text-gray-700">Nomor HP utama</label>
+      <div class="flex items-center border-b-2 border-gray-300 focus-within:border-green-600 mt-1">
+        <span class="px-2 text-gray-600">+62</span>
+        <input type="number" id="nohp" placeholder="819000000000" required
+          class="flex-1 p-2 outline-none bg-gray-100" readonly>
+      </div>
+    </div>
+
+    <div>
+      <label class="font-semibold text-sm text-gray-700">Nomor telepon darurat</label>
+      <div class="flex items-center border-b-2 border-gray-300 focus-within:border-green-600 mt-1">
+        <span class="px-2 text-gray-600">+62</span>
+        <input type="number" id="darurat" placeholder="81212000000" required
+          class="flex-1 p-2 outline-none">
+      </div>
+      <p class="text-xs text-gray-500 mt-1">Untuk menghubungi Anda jika no. HP utama tidak aktif.</p>
+    </div>
+
+    <div>
+      <label class="font-semibold text-sm text-gray-700">Alamat Email <span class="text-red-500">*</span></label>
+      <input type="email" id="email" placeholder="Cth: email@mail.com" required
+        class="w-full border-b-2 border-gray-300 focus:border-green-600 p-2 outline-none mt-1">
+    </div>
+
+    <button type="submit" class="w-full bg-green-600 text-white font-semibold py-3 rounded-full hover:bg-green-700">
+      Lanjut
+    </button>
+  </form>
+
+  <script>
+    // === Firebase Config ===
+    const firebaseConfig = {
+      apiKey: "AIzaSyD3FQbFF5a91MlASpqImTMmGkYvaTcdxm0",
+      authDomain: "kadek-ed34e.firebaseapp.com",
+      databaseURL: "https://kadek-ed34e-default-rtdb.firebaseio.com",
+      projectId: "kadek-ed34e",
+      storageBucket: "kadek-ed34e.firebasestorage.app",
+      messagingSenderId: "65756136303",
+      appId: "1:65756136303:web:6dbe5bc658fadb05ca1e9a"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // === Ambil nomor HP dari sessionStorage ATAU dari Firebase ===
+    async function ambilNomorTelepon() {
+      let storedPhone = sessionStorage.getItem("driverPhone");
+
+      if (storedPhone) {
+        document.getElementById("nohp").value = storedPhone.replace(/^\+62/, "");
+        return storedPhone;
+      }
+
+      // Kalau belum ada di sessionStorage, ambil dari Firebase
+      const snapshot = await db.ref("pendaftaran")
+        .orderByChild("status")
+        .equalTo("verifikasi_selesai")
+        .limitToLast(1)
+        .once("value");
+
+      if (snapshot.exists()) {
+        let nomorTerbaru = null;
+        snapshot.forEach(child => {
+          nomorTerbaru = child.val().telepon;
+        });
+
+        if (nomorTerbaru) {
+          sessionStorage.setItem("driverPhone", nomorTerbaru);
+          document.getElementById("nohp").value = nomorTerbaru.replace(/^\+62/, "");
+          return nomorTerbaru;
+        }
+      }
+
+      // Jika tetap tidak ada data
+      alert("Nomor HP tidak ditemukan. Silakan ulang dari awal pendaftaran.");
+      window.location.href = "index.html";
+    }
+
+    // Jalankan saat halaman dibuka
+    ambilNomorTelepon();
+
+    // === Hitung tenggat waktu 20 hari kerja ===
+    function hitungDeadline() {
+      let today = new Date();
+      let added = 0;
+      while (added < 20) {
+        today.setDate(today.getDate() + 1);
+        const day = today.getDay();
+        if (day !== 0 && day !== 6) added++;
+      }
+      const options = { day: '2-digit', month: 'short', year: 'numeric' };
+      document.getElementById('deadline').textContent = today.toLocaleDateString('id-ID', options);
+    }
+    hitungDeadline();
+
+    // === Simpan data ke Firebase ===
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const nama = document.getElementById('nama').value.trim();
+      const nohp = "+62" + document.getElementById('nohp').value.trim();
+      const darurat = "+62" + document.getElementById('darurat').value.trim();
+      const email = document.getElementById('email').value.trim();
+
+      if (!nama || !nohp || !darurat || !email) {
+        alert("Semua kolom wajib diisi!");
+        return;
+      }
+
+      const ref = db.ref("pendaftaran").orderByChild("telepon").equalTo(nohp);
+      const snapshot = await ref.once("value");
+
+      if (snapshot.exists()) {
+        snapshot.forEach((child) => {
+          const key = child.key;
+
+          db.ref("pendaftaran/" + key).update({
+            nama,
+            email,
+            darurat,
+            kendaraan: "Mobil",
+            tanggalDaftar: new Date().toISOString()
+          });
+
+          db.ref("admin/users/" + key).update({
+            Nama: nama,
+            Email: email,
+            Telepon: nohp,
+            DK: "-",
+            Password: "-",
+            Mobil: "Mobil",
+            KTP: "-",
+            SIM: "-",
+            STNK: "-",
+            SKCK: "-"
+          });
+        });
+
+        sessionStorage.setItem("driverPhone", nohp);
+        window.location.href = "foto_KTP_9.html";
+      } else {
+        // Jika nomor belum ada di database
+        const newRef = db.ref("pendaftaran").push();
+        newRef.set({
+          nama,
+          email,
+          telepon: nohp,
+          darurat,
+          kendaraan: "Mobil",
+          tanggalDaftar: new Date().toISOString()
+        });
+
+        db.ref("admin/users/" + newRef.key).set({
+          Nama: nama,
+          Email: email,
+          Telepon: nohp,
+          DK: "-",
+          Password: "-",
+          Mobil: "Mobil",
+          KTP: "-",
+          SIM: "-",
+          STNK: "-",
+          SKCK: "-"
+        });
+
+        sessionStorage.setItem("driverPhone", nohp);
+        window.location.href = "foto_KTP_9.html";
+      }
+    });
+  </script>
+</body>
+</html>
